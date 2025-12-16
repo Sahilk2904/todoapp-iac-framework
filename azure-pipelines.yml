@@ -1,0 +1,64 @@
+pool: Default
+trigger:
+  - main
+  - feature/*
+
+stages:
+  - stage: Setup_Terraform_Build
+    jobs:
+    - job:
+      steps:    
+      - task: TerraformTask@5
+        displayName: Terraform INIT
+        inputs:
+          provider: 'azurerm'
+          command: 'init'
+          backendServiceArm: 'Sahilconnection'
+          backendAzureRmResourceGroupName: 'sahil-rg'
+          backendAzureRmStorageAccountName: 'stgsahil'
+          backendAzureRmContainerName: 'sahilcontainer'
+          backendAzureRmKey: 'tfstate'
+
+      - task: TerraformTask@5
+        displayName: Terraform validate
+        inputs:
+          provider: 'azurerm'
+          command: 'validate'
+
+      - task: TerraformTask@5
+        displayName: Terraform format
+        inputs:
+            provider: 'azurerm'
+            command: 'custom'
+            outputTo: 'console'
+            customCommand: 'fmt'
+            environmentServiceNameAzureRM: 'Sahilconnection'
+            
+  - stage: Scanning_Job
+    jobs:
+      - job: TFSecScanningJob
+        displayName: TFSec Scanning starts
+        pool: Default
+        steps:
+        - task: tfsec@1
+          inputs:
+            version: 'v1.26.0'
+      - job: TFLintScanning
+        displayName: TFLint Scan
+        pool: Default
+        steps:
+          - task: CmdLine@2
+            inputs:
+              script: 'echo Hello world'
+ 
+  - stage: Manual_Validation_and_apply
+    jobs:
+      - job: 
+        displayName: Manual Validation
+        pool: server
+        steps:
+          - task: ManualValidation@1
+            inputs:
+              notifyUsers: 'sahil.kumar@lahaneprashansagmail.onmicrosoft.com'
+              approvers: 'sahil.kumar@lahaneprashansagmail.onmicrosoft.com'
+              instructions: 'Please approve it'
